@@ -31,8 +31,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-left: 16px;
-      padding-right: 16px;
+      padding-left: 14px;
+      padding-right: 14px;
       z-index: 20;
     }
     .pill-btn {
@@ -47,7 +47,7 @@
     }
     .pill-btn.activo {
       color: #ffd60a;
-      border-color: rgba(255, 214, 10, 0.4);
+      border-color: rgba(255, 214, 10, 0.45);
     }
     .visor-contenedor {
       position: relative;
@@ -148,11 +148,10 @@
 </head>
 <body>
 
-  <!-- Barra superior: Modo Cine, Tamaño (Aspect Ratio) y Perfil -->
   <div class="barra-superior">
     <button class="pill-btn activo" id="btnToggle">CINE: ON</button>
     <button class="pill-btn" id="btnAspecto">4:3</button>
-    <button class="pill-btn" id="btnEstilo">Kodak Vision3</button>
+    <button class="pill-btn activo" id="btnEstilo">Cine Nostálgico</button>
   </div>
 
   <div class="visor-contenedor">
@@ -161,12 +160,12 @@
 
     <div class="panel-ajustes" id="panelAjustes">
       <div class="slider-row">
-        <span>Look Cine</span>
-        <input type="range" id="sliderCine" min="0" max="1.0" step="0.05" value="0.75">
+        <span>Intensidad</span>
+        <input type="range" id="sliderCine" min="0" max="1.0" step="0.05" value="0.85">
       </div>
       <div class="slider-row">
         <span>Nitidez</span>
-        <input type="range" id="sliderNitidez" min="0" max="1.8" step="0.05" value="0.95">
+        <input type="range" id="sliderNitidez" min="0" max="1.8" step="0.05" value="0.90">
       </div>
     </div>
   </div>
@@ -198,23 +197,24 @@
     let ultimoBlob = null;
     let ultimoNombre = "";
 
-    // Opciones de tamaño (Relación de aspecto)
     const aspectos = [
-      { nombre: '4:3', ratio: 3 / 4 },   // Vertical estándar iPhone
-      { nombre: '16:9', ratio: 9 / 16 }, // Vertical pantalla completa
-      { nombre: '1:1', ratio: 1 }        // Cuadrado
+      { nombre: '4:3', ratio: 3 / 4 },
+      { nombre: '16:9', ratio: 9 / 16 },
+      { nombre: '1:1', ratio: 1 }
     ];
     let indiceAspecto = 0;
 
-    // Estilos de color de cine
+    // 5 Perfiles de película profesional
     const estilosCine = [
-      { id: 0, nombre: 'Kodak Vision3' }, // Tonos piel cálidos, sombras azuladas suaves
-      { id: 1, nombre: 'Blockbuster' },   // Teal & Orange marcado + alto contraste
-      { id: 2, nombre: 'Noir 35mm' }      // Blanco y negro cinematográfico
+      { id: 3, nombre: 'Cine Nostálgico' }, // Luces cálidas con resplandor y sombras profundas
+      { id: 4, nombre: 'Vintage 90s' },     // Negros lavados, tonos ámbar y grano de película
+      { id: 0, nombre: 'Kodak Vision3' },   // Película moderna equilibrada
+      { id: 1, nombre: 'Blockbuster' },     // Teal & Orange cinematográfico
+      { id: 2, nombre: 'Noir 35mm' }        // Blanco y negro dramático
     ];
     let indiceEstilo = 0;
 
-    // --- SHADERS WEBGL CINEMATOGRÁFICOS ---
+    // --- SHADERS WEBGL ---
     const vertexShaderSource = `
       attribute vec2 a_position;
       attribute vec2 a_texCoord;
@@ -240,6 +240,7 @@
       uniform float u_sharpness;
       uniform float u_cineStrength;
       uniform int u_style;
+      uniform float u_time;
       varying vec2 v_texCoord;
       varying vec2 v_screenUv;
 
@@ -247,7 +248,12 @@
         return dot(color, vec3(0.299, 0.587, 0.114));
       }
 
-      // Curva ACES Filmic Tone Mapping (usada en cine digital)
+      // Generador de grano fílmico orgánico
+      float filmGrain(vec2 uv, float t) {
+        return fract(sin(dot(uv + fract(t), vec2(12.9898, 78.233))) * 43758.5453);
+      }
+
+      // Curva ACES Filmic
       vec3 acesFilmic(vec3 x) {
         float a = 2.51;
         float b = 0.03;
@@ -255,6 +261,19 @@
         float d = 0.59;
         float e = 0.14;
         return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+      }
+
+      // Resplandor suave en altas luces (Bloom / Halation de lente clásico)
+      vec3 getHighlightGlow(sampler2D tex, vec2 uv, vec2 px) {
+        vec3 glow = vec3(0.0);
+        float radius = 4.0;
+        vec3 s1 = texture2D(tex, uv + vec2(-radius, -radius) * px).rgb;
+        vec3 s2 = texture2D(tex, uv + vec2( radius, -radius) * px).rgb;
+        vec3 s3 = texture2D(tex, uv + vec2(-radius,  radius) * px).rgb;
+        vec3 s4 = texture2D(tex, uv + vec2( radius,  radius) * px).rgb;
+        vec3 avg = (s1 + s2 + s3 + s4) * 0.25;
+        float bright = smoothstep(0.62, 0.98, getLuma(avg));
+        return avg * bright;
       }
 
       void main() {
@@ -267,7 +286,7 @@
 
         vec2 onePixel = vec2(1.0, 1.0) / u_resolution;
 
-        // 1. NITIDEZ ÓPTICA + CLARIDAD (Micro-contraste de 8 vecinos)
+        // 1. Nitidez óptica (Unsharp Mask)
         vec3 n1 = texture2D(u_image, v_texCoord + vec2( 0.0, -onePixel.y)).rgb;
         vec3 n2 = texture2D(u_image, v_texCoord + vec2( 0.0,  onePixel.y)).rgb;
         vec3 n3 = texture2D(u_image, v_texCoord + vec2(-onePixel.x,  0.0)).rgb;
@@ -276,38 +295,59 @@
         vec3 detail = centerColor.rgb - blur;
         vec3 color = centerColor.rgb + detail * u_sharpness;
 
-        // 2. GRADACIÓN DE COLOR DE CINE (Color Grading)
         float luma = getLuma(color);
         vec3 graded = color;
 
-        if (u_style == 0) {
-          // KODAK VISION3: Sombras ligeramente frías/profundas y tonos de piel dorados
+        if (u_style == 3) {
+          // CINE NOSTÁLGICO (Estilo 35mm nocturno / luces doradas y negros ricos)
+          vec3 glow = getHighlightGlow(u_image, v_texCoord, onePixel);
+          // Añadir halo dorado a las luces brillantes
+          graded = color + glow * vec3(0.45, 0.34, 0.16);
+          // Profundizar sombras y dar calidez a tonos medios/piel
+          vec3 warmMid = graded * vec3(1.10, 1.01, 0.86);
+          graded = acesFilmic(warmMid * 1.18);
+          // Sutil tono ámbar en luces y negro profundo en sombras
+          graded = mix(graded * vec3(0.96, 0.96, 1.0), graded * vec3(1.06, 1.0, 0.88), smoothstep(0.2, 0.8, luma));
+
+        } else if (u_style == 4) {
+          // VINTAGE 90s (Negros lavados, atmósfera ámbar y grano de película)
+          vec3 warmVintage = color * vec3(1.12, 1.03, 0.84);
+          // Levantar negros (efecto papel fotográfico antiguo)
+          vec3 faded = mix(vec3(0.08, 0.075, 0.065), vec3(0.95, 0.92, 0.85), warmVintage);
+          // Reducir saturación ligeramente para look analógico real
+          float vLuma = getLuma(faded);
+          graded = mix(vec3(vLuma), faded, 0.85);
+          // Añadir grano de película
+          float grain = (filmGrain(v_screenUv, u_time) - 0.5) * 0.075;
+          graded += vec3(grain);
+
+        } else if (u_style == 0) {
+          // KODAK VISION3
           vec3 shadows = vec3(0.95, 0.98, 1.05);
           vec3 highlights = vec3(1.05, 1.01, 0.94);
           graded = color * mix(shadows, highlights, smoothstep(0.15, 0.85, luma));
-          // Contraste fílmico ACES mezclado
-          vec3 filmic = acesFilmic(graded * 1.15);
-          graded = mix(graded, filmic, 0.65);
+          graded = mix(graded, acesFilmic(graded * 1.15), 0.65);
+
         } else if (u_style == 1) {
-          // BLOCKBUSTER (Teal & Orange cinematográfico)
+          // BLOCKBUSTER (Teal & Orange)
           vec3 teal = vec3(0.84, 1.02, 1.12);
           vec3 orange = vec3(1.12, 1.01, 0.86);
           graded = color * mix(teal, orange, smoothstep(0.2, 0.75, luma));
           graded = acesFilmic(graded * 1.22);
+
         } else {
-          // NOIR 35MM (Blanco y negro dramático de cine)
+          // NOIR 35MM
           float bw = dot(color, vec3(0.35, 0.50, 0.15));
           bw = smoothstep(0.06, 0.94, bw);
           graded = vec3(bw);
         }
 
-        // Mezclar según la intensidad elegida por el usuario
         color = mix(color, graded, u_cineStrength);
 
-        // 3. VIÑETA DE LENTE ANAMÓRFICO (Oscurece bordes sutilmente para centrar la mirada)
+        // Viñeta óptica suave
         vec2 dist = v_screenUv - 0.5;
-        float vignette = smoothstep(0.85, 0.35, length(dist));
-        color *= mix(1.0, 0.78 + 0.22 * vignette, u_cineStrength);
+        float vignette = smoothstep(0.88, 0.35, length(dist));
+        color *= mix(1.0, 0.76 + 0.24 * vignette, u_cineStrength);
 
         gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
       }
@@ -353,10 +393,10 @@
     const uSharpness = gl.getUniformLocation(program, "u_sharpness");
     const uCineStrength = gl.getUniformLocation(program, "u_cineStrength");
     const uStyle = gl.getUniformLocation(program, "u_style");
+    const uTime = gl.getUniformLocation(program, "u_time");
     const uUvScale = gl.getUniformLocation(program, "u_uvScale");
     const uUvOffset = gl.getUniformLocation(program, "u_uvOffset");
 
-    // Calcula el recorte exacto según el tamaño elegido (4:3, 16:9, 1:1)
     function actualizarDimensionesCanvas() {
       if (!video.videoWidth) return;
       const vw = video.videoWidth;
@@ -405,7 +445,7 @@
       }
     }
 
-    function renderizarEnVivo() {
+    function renderizarEnVivo(tiempo) {
       if (video.readyState === video.HAVE_ENOUGH_DATA) {
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
@@ -416,13 +456,13 @@
         gl.uniform1f(uSharpness, parseFloat(sliderNitidez.value));
         gl.uniform1f(uCineStrength, parseFloat(sliderCine.value));
         gl.uniform1i(uStyle, estilosCine[indiceEstilo].id);
+        gl.uniform1f(uTime, (tiempo || 0) * 0.001);
 
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
       requestAnimationFrame(renderizarEnVivo);
     }
 
-    // Disparo rápido sin interrupciones: guarda en miniatura y abre el menú solo al tocar la foto o al guardar
     async function guardarFoto(blob, nombreArchivo) {
       const archivoFoto = new File([blob], nombreArchivo, { type: 'image/jpeg' });
       if (navigator.canShare && navigator.canShare({ files: [archivoFoto] })) {
@@ -447,30 +487,25 @@
         if (!blob) return;
         const fecha = new Date().toISOString().slice(0, 19).replace(/:/g, "-");
         ultimoBlob = blob;
-        ultimoNombre = `ProCam_Cine_${fecha}.jpg`;
+        ultimoNombre = `ProCam_${estilosCine[indiceEstilo].nombre.replace(/\s+/g, '')}_${fecha}.jpg`;
 
-        // Mostrar vista previa en el cuadrito inferior izquierdo
         const urlMini = URL.createObjectURL(blob);
         btnMiniatura.innerHTML = `<img src="${urlMini}" alt="Última foto">`;
 
-        // Abrir opciones de guardado nativo
         guardarFoto(ultimoBlob, ultimoNombre);
       }, 'image/jpeg', 0.98);
     });
 
-    // Permite volver a abrir el guardado de la última foto tocando la miniatura
     btnMiniatura.addEventListener('click', () => {
       if (ultimoBlob) guardarFoto(ultimoBlob, ultimoNombre);
     });
 
-    // Cambiar relación de aspecto (4:3, 16:9, 1:1)
     btnAspecto.addEventListener('click', () => {
       indiceAspecto = (indiceAspecto + 1) % aspectos.length;
       btnAspecto.textContent = aspectos[indiceAspecto].nombre;
       actualizarDimensionesCanvas();
     });
 
-    // Cambiar película de cine (Kodak Vision3, Blockbuster, Noir 35mm)
     btnEstilo.addEventListener('click', () => {
       indiceEstilo = (indiceEstilo + 1) % estilosCine.length;
       btnEstilo.textContent = estilosCine[indiceEstilo].nombre;
