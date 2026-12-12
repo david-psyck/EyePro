@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eyepro-v0';
+const CACHE_NAME = 'eyepro-v1';
 const ASSETS = [
   './',
   './index.html',
