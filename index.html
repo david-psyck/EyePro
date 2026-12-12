@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>ProCam WebGL - HDR & Nitidez</title>
+  <title>ProCam Cinema - WebGL</title>
 
-  <!-- Configuración PWA e ícono para pantalla de inicio -->
   <link rel="manifest" href="./manifest.json">
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -25,6 +24,31 @@
       overflow: hidden;
       user-select: none;
     }
+    .barra-superior {
+      height: 54px;
+      padding-top: env(safe-area-inset-top);
+      background: #000;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-left: 16px;
+      padding-right: 16px;
+      z-index: 20;
+    }
+    .pill-btn {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 16px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill-btn.activo {
+      color: #ffd60a;
+      border-color: rgba(255, 214, 10, 0.4);
+    }
     .visor-contenedor {
       position: relative;
       flex: 1;
@@ -36,32 +60,19 @@
     }
     video { display: none; }
     canvas {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
       transition: opacity 0.1s ease;
-    }
-    .badge {
-      position: absolute;
-      top: max(16px, env(safe-area-inset-top));
-      background: rgba(0, 0, 0, 0.65);
-      backdrop-filter: blur(8px);
-      padding: 6px 14px;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.6px;
-      color: #ffd60a;
-      border: 1px solid rgba(255, 214, 10, 0.3);
-      z-index: 10;
     }
     .panel-ajustes {
       position: absolute;
       bottom: 12px;
       width: 90%;
       max-width: 400px;
-      background: rgba(20, 20, 20, 0.75);
-      backdrop-filter: blur(10px);
+      background: rgba(15, 15, 15, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       padding: 10px 16px;
       border-radius: 16px;
       display: flex;
@@ -74,14 +85,14 @@
       align-items: center;
       justify-content: space-between;
       font-size: 12px;
-      color: #ddd;
+      color: #e5e5e5;
     }
     .slider-row input[type="range"] {
       width: 65%;
       accent-color: #ffd60a;
     }
     .controles {
-      height: 130px;
+      height: 125px;
       padding-bottom: env(safe-area-inset-bottom);
       background: #000;
       display: flex;
@@ -103,43 +114,67 @@
       transform: scale(0.9);
       background: #ddd;
     }
-    .btn-secundario {
+    .miniatura-galeria {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      background: #1c1c1e;
+      border: 1.5px solid rgba(255,255,255,0.3);
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 11px;
+      color: #888;
+    }
+    .miniatura-galeria img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .btn-girar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
       background: rgba(255, 255, 255, 0.14);
       border: none;
       color: #fff;
-      padding: 10px 16px;
-      border-radius: 20px;
-      font-size: 13px;
-      font-weight: 500;
+      font-size: 12px;
+      font-weight: 600;
       cursor: pointer;
-      min-width: 90px;
     }
-    .btn-secundario:active { background: rgba(255, 255, 255, 0.25); }
   </style>
 </head>
 <body>
 
+  <!-- Barra superior: Modo Cine, Tamaño (Aspect Ratio) y Perfil -->
+  <div class="barra-superior">
+    <button class="pill-btn activo" id="btnToggle">CINE: ON</button>
+    <button class="pill-btn" id="btnAspecto">4:3</button>
+    <button class="pill-btn" id="btnEstilo">Kodak Vision3</button>
+  </div>
+
   <div class="visor-contenedor">
-    <div class="badge" id="estadoFiltro">WEBGL HDR + NITIDEZ ÓPTICA</div>
     <video id="video" autoplay playsinline></video>
     <canvas id="canvas"></canvas>
 
     <div class="panel-ajustes" id="panelAjustes">
       <div class="slider-row">
-        <span>Nitidez</span>
-        <input type="range" id="sliderNitidez" min="0" max="1.5" step="0.05" value="0.65">
+        <span>Look Cine</span>
+        <input type="range" id="sliderCine" min="0" max="1.0" step="0.05" value="0.75">
       </div>
       <div class="slider-row">
-        <span>Rango HDR</span>
-        <input type="range" id="sliderHDR" min="0" max="1.0" step="0.05" value="0.55">
+        <span>Nitidez</span>
+        <input type="range" id="sliderNitidez" min="0" max="1.8" step="0.05" value="0.95">
       </div>
     </div>
   </div>
 
   <div class="controles">
-    <button class="btn-secundario" id="btnToggle">Original</button>
+    <div class="miniatura-galeria" id="btnMiniatura" title="Guardar última foto">Vacío</div>
     <button class="btn-disparo" id="btnCapturar" aria-label="Tomar foto"></button>
-    <button class="btn-secundario" id="btnCamara">Girar</button>
+    <button class="btn-girar" id="btnCamara">Girar</button>
   </div>
 
   <script>
@@ -149,26 +184,51 @@
 
     const btnCapturar = document.getElementById('btnCapturar');
     const btnToggle = document.getElementById('btnToggle');
+    const btnAspecto = document.getElementById('btnAspecto');
+    const btnEstilo = document.getElementById('btnEstilo');
     const btnCamara = document.getElementById('btnCamara');
-    const estadoFiltro = document.getElementById('estadoFiltro');
+    const btnMiniatura = document.getElementById('btnMiniatura');
     const panelAjustes = document.getElementById('panelAjustes');
+    const sliderCine = document.getElementById('sliderCine');
     const sliderNitidez = document.getElementById('sliderNitidez');
-    const sliderHDR = document.getElementById('sliderHDR');
 
     let mejoraActiva = true;
     let usarCamaraFrontal = false;
     let streamActual = null;
+    let ultimoBlob = null;
+    let ultimoNombre = "";
 
-    // --- SHADERS WEBGL ---
+    // Opciones de tamaño (Relación de aspecto)
+    const aspectos = [
+      { nombre: '4:3', ratio: 3 / 4 },   // Vertical estándar iPhone
+      { nombre: '16:9', ratio: 9 / 16 }, // Vertical pantalla completa
+      { nombre: '1:1', ratio: 1 }        // Cuadrado
+    ];
+    let indiceAspecto = 0;
+
+    // Estilos de color de cine
+    const estilosCine = [
+      { id: 0, nombre: 'Kodak Vision3' }, // Tonos piel cálidos, sombras azuladas suaves
+      { id: 1, nombre: 'Blockbuster' },   // Teal & Orange marcado + alto contraste
+      { id: 2, nombre: 'Noir 35mm' }      // Blanco y negro cinematográfico
+    ];
+    let indiceEstilo = 0;
+
+    // --- SHADERS WEBGL CINEMATOGRÁFICOS ---
     const vertexShaderSource = `
       attribute vec2 a_position;
       attribute vec2 a_texCoord;
       uniform bool u_mirror;
+      uniform vec2 u_uvScale;
+      uniform vec2 u_uvOffset;
       varying vec2 v_texCoord;
+      varying vec2 v_screenUv;
       void main() {
         gl_Position = vec4(a_position, 0.0, 1.0);
-        float x = u_mirror ? (1.0 - a_texCoord.x) : a_texCoord.x;
-        v_texCoord = vec2(x, 1.0 - a_texCoord.y);
+        v_screenUv = a_texCoord;
+        vec2 uv = a_texCoord * u_uvScale + u_uvOffset;
+        float x = u_mirror ? (1.0 - uv.x) : uv.x;
+        v_texCoord = vec2(x, 1.0 - uv.y);
       }
     `;
 
@@ -178,11 +238,23 @@
       uniform vec2 u_resolution;
       uniform bool u_active;
       uniform float u_sharpness;
-      uniform float u_hdrStrength;
+      uniform float u_cineStrength;
+      uniform int u_style;
       varying vec2 v_texCoord;
+      varying vec2 v_screenUv;
 
       float getLuma(vec3 color) {
         return dot(color, vec3(0.299, 0.587, 0.114));
+      }
+
+      // Curva ACES Filmic Tone Mapping (usada en cine digital)
+      vec3 acesFilmic(vec3 x) {
+        float a = 2.51;
+        float b = 0.03;
+        float c = 2.43;
+        float d = 0.59;
+        float e = 0.14;
+        return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
       }
 
       void main() {
@@ -195,36 +267,49 @@
 
         vec2 onePixel = vec2(1.0, 1.0) / u_resolution;
 
-        // 1. Nitidez óptica (Unsharp Mask)
-        vec3 top    = texture2D(u_image, v_texCoord + vec2(0.0, -onePixel.y)).rgb;
-        vec3 bottom = texture2D(u_image, v_texCoord + vec2(0.0,  onePixel.y)).rgb;
-        vec3 left   = texture2D(u_image, v_texCoord + vec2(-onePixel.x, 0.0)).rgb;
-        vec3 right  = texture2D(u_image, v_texCoord + vec2( onePixel.x, 0.0)).rgb;
-
-        vec3 blur = (top + bottom + left + right) * 0.25;
+        // 1. NITIDEZ ÓPTICA + CLARIDAD (Micro-contraste de 8 vecinos)
+        vec3 n1 = texture2D(u_image, v_texCoord + vec2( 0.0, -onePixel.y)).rgb;
+        vec3 n2 = texture2D(u_image, v_texCoord + vec2( 0.0,  onePixel.y)).rgb;
+        vec3 n3 = texture2D(u_image, v_texCoord + vec2(-onePixel.x,  0.0)).rgb;
+        vec3 n4 = texture2D(u_image, v_texCoord + vec2( onePixel.x,  0.0)).rgb;
+        vec3 blur = (n1 + n2 + n3 + n4) * 0.25;
         vec3 detail = centerColor.rgb - blur;
-        vec3 sharpened = centerColor.rgb + detail * u_sharpness;
+        vec3 color = centerColor.rgb + detail * u_sharpness;
 
-        // 2. Curva HDR
-        float luma = getLuma(sharpened);
-        float shadowBoost = pow(luma, 1.0 - (u_hdrStrength * 0.35));
-        float highlightCompress = luma / (1.0 + luma * u_hdrStrength * 0.25);
-        float targetLuma = mix(shadowBoost, highlightCompress, luma);
-        
-        float lumaRatio = (luma > 0.001) ? (targetLuma / luma) : 1.0;
-        vec3 hdrColor = sharpened * lumaRatio;
+        // 2. GRADACIÓN DE COLOR DE CINE (Color Grading)
+        float luma = getLuma(color);
+        vec3 graded = color;
 
-        // 3. Micro-contraste (Curva en S)
-        vec3 sCurve = hdrColor * hdrColor * (3.0 - 2.0 * hdrColor);
-        vec3 contrasted = mix(hdrColor, sCurve, 0.28);
+        if (u_style == 0) {
+          // KODAK VISION3: Sombras ligeramente frías/profundas y tonos de piel dorados
+          vec3 shadows = vec3(0.95, 0.98, 1.05);
+          vec3 highlights = vec3(1.05, 1.01, 0.94);
+          graded = color * mix(shadows, highlights, smoothstep(0.15, 0.85, luma));
+          // Contraste fílmico ACES mezclado
+          vec3 filmic = acesFilmic(graded * 1.15);
+          graded = mix(graded, filmic, 0.65);
+        } else if (u_style == 1) {
+          // BLOCKBUSTER (Teal & Orange cinematográfico)
+          vec3 teal = vec3(0.84, 1.02, 1.12);
+          vec3 orange = vec3(1.12, 1.01, 0.86);
+          graded = color * mix(teal, orange, smoothstep(0.2, 0.75, luma));
+          graded = acesFilmic(graded * 1.22);
+        } else {
+          // NOIR 35MM (Blanco y negro dramático de cine)
+          float bw = dot(color, vec3(0.35, 0.50, 0.15));
+          bw = smoothstep(0.06, 0.94, bw);
+          graded = vec3(bw);
+        }
 
-        // 4. Viveza inteligente y calidez
-        float newLuma = getLuma(contrasted);
-        vec3 finalColor = mix(vec3(newLuma), contrasted, 1.16);
-        finalColor.r *= 1.02;
-        finalColor.b *= 0.98;
+        // Mezclar según la intensidad elegida por el usuario
+        color = mix(color, graded, u_cineStrength);
 
-        gl_FragColor = vec4(clamp(finalColor, 0.0, 1.0), 1.0);
+        // 3. VIÑETA DE LENTE ANAMÓRFICO (Oscurece bordes sutilmente para centrar la mirada)
+        vec2 dist = v_screenUv - 0.5;
+        float vignette = smoothstep(0.85, 0.35, length(dist));
+        color *= mix(1.0, 0.78 + 0.22 * vignette, u_cineStrength);
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
       }
     `;
 
@@ -232,44 +317,28 @@
       const shader = gl.createShader(tipo);
       gl.shaderSource(shader, fuente);
       gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        console.error(gl.getShaderInfoLog(shader));
-        gl.deleteShader(shader);
-        return null;
-      }
       return shader;
     }
 
-    const vertexShader = compilarShader(gl, gl.VERTEX_SHADER, vertexShaderSource);
-    const fragmentShader = compilarShader(gl, gl.FRAGMENT_SHADER, fragmentShaderSource);
-
     const program = gl.createProgram();
-    gl.attachShader(program, vertexShader);
-    gl.attachShader(program, fragmentShader);
+    gl.attachShader(program, compilarShader(gl, gl.VERTEX_SHADER, vertexShaderSource));
+    gl.attachShader(program, compilarShader(gl, gl.FRAGMENT_SHADER, fragmentShaderSource));
     gl.linkProgram(program);
     gl.useProgram(program);
 
     const positionBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
-      -1, -1,  1, -1, -1,  1,
-      -1,  1,  1, -1,  1,  1
-    ]), gl.STATIC_DRAW);
-
-    const positionLocation = gl.getAttribLocation(program, "a_position");
-    gl.enableVertexAttribArray(positionLocation);
-    gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+    const posLoc = gl.getAttribLocation(program, "a_position");
+    gl.enableVertexAttribArray(posLoc);
+    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
 
     const texCoordBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, texCoordBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
-      0, 0,  1, 0,  0, 1,
-      0, 1,  1, 0,  1, 1
-    ]), gl.STATIC_DRAW);
-
-    const texCoordLocation = gl.getAttribLocation(program, "a_texCoord");
-    gl.enableVertexAttribArray(texCoordLocation);
-    gl.vertexAttribPointer(texCoordLocation, 2, gl.FLOAT, false, 0, 0);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0, 1,0, 0,1, 0,1, 1,0, 1,1]), gl.STATIC_DRAW);
+    const texLoc = gl.getAttribLocation(program, "a_texCoord");
+    gl.enableVertexAttribArray(texLoc);
+    gl.vertexAttribPointer(texLoc, 2, gl.FLOAT, false, 0, 0);
 
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -282,7 +351,33 @@
     const uActive = gl.getUniformLocation(program, "u_active");
     const uMirror = gl.getUniformLocation(program, "u_mirror");
     const uSharpness = gl.getUniformLocation(program, "u_sharpness");
-    const uHdrStrength = gl.getUniformLocation(program, "u_hdrStrength");
+    const uCineStrength = gl.getUniformLocation(program, "u_cineStrength");
+    const uStyle = gl.getUniformLocation(program, "u_style");
+    const uUvScale = gl.getUniformLocation(program, "u_uvScale");
+    const uUvOffset = gl.getUniformLocation(program, "u_uvOffset");
+
+    // Calcula el recorte exacto según el tamaño elegido (4:3, 16:9, 1:1)
+    function actualizarDimensionesCanvas() {
+      if (!video.videoWidth) return;
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const videoRatio = vw / vh;
+      const targetRatio = aspectos[indiceAspecto].ratio;
+
+      let scaleX = 1.0, scaleY = 1.0;
+      if (videoRatio > targetRatio) {
+        scaleX = targetRatio / videoRatio;
+      } else {
+        scaleY = videoRatio / targetRatio;
+      }
+
+      canvas.width = Math.round(vw * scaleX);
+      canvas.height = Math.round(vh * scaleY);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+
+      gl.uniform2f(uUvScale, scaleX, scaleY);
+      gl.uniform2f(uUvOffset, (1.0 - scaleX) * 0.5, (1.0 - scaleY) * 0.5);
+    }
 
     async function iniciarCamara() {
       if (streamActual) {
@@ -292,7 +387,8 @@
         video: {
           facingMode: usarCamaraFrontal ? 'user' : 'environment',
           width: { ideal: 3840 },
-          height: { ideal: 2160 }
+          height: { ideal: 2160 },
+          aspectRatio: { ideal: 4 / 3 }
         },
         audio: false
       };
@@ -301,14 +397,11 @@
         streamActual = await navigator.mediaDevices.getUserMedia(constraints);
         video.srcObject = streamActual;
         video.onloadedmetadata = () => {
-          canvas.width = video.videoWidth;
-          canvas.height = video.videoHeight;
-          gl.viewport(0, 0, canvas.width, canvas.height);
+          actualizarDimensionesCanvas();
           renderizarEnVivo();
         };
       } catch (err) {
-        alert("Activa los permisos de cámara y asegúrate de abrir la web en HTTPS.");
-        console.error(err);
+        alert("Activa los permisos de cámara en HTTPS.");
       }
     }
 
@@ -321,57 +414,72 @@
         gl.uniform1i(uActive, mejoraActiva ? 1 : 0);
         gl.uniform1i(uMirror, usarCamaraFrontal ? 1 : 0);
         gl.uniform1f(uSharpness, parseFloat(sliderNitidez.value));
-        gl.uniform1f(uHdrStrength, parseFloat(sliderHDR.value));
+        gl.uniform1f(uCineStrength, parseFloat(sliderCine.value));
+        gl.uniform1i(uStyle, estilosCine[indiceEstilo].id);
 
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
       requestAnimationFrame(renderizarEnVivo);
     }
 
-    function descargarDirecto(blob, nombreArchivo) {
-      const url = URL.createObjectURL(blob);
-      const enlace = document.createElement('a');
-      enlace.href = url;
-      enlace.download = nombreArchivo;
-      document.body.appendChild(enlace);
-      enlace.click();
-      document.body.removeChild(enlace);
-      URL.revokeObjectURL(url);
+    // Disparo rápido sin interrupciones: guarda en miniatura y abre el menú solo al tocar la foto o al guardar
+    async function guardarFoto(blob, nombreArchivo) {
+      const archivoFoto = new File([blob], nombreArchivo, { type: 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [archivoFoto] })) {
+        try {
+          await navigator.share({ files: [archivoFoto] });
+        } catch (e) {}
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = nombreArchivo;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
     }
 
     btnCapturar.addEventListener('click', () => {
-      canvas.style.opacity = '0.25';
-      setTimeout(() => canvas.style.opacity = '1', 120);
+      canvas.style.opacity = '0.2';
+      setTimeout(() => canvas.style.opacity = '1', 110);
 
-      canvas.toBlob(async (blob) => {
+      canvas.toBlob((blob) => {
         if (!blob) return;
-
         const fecha = new Date().toISOString().slice(0, 19).replace(/:/g, "-");
-        const nombreArchivo = `ProCam_HDR_${fecha}.jpg`;
-        const archivoFoto = new File([blob], nombreArchivo, { type: 'image/jpeg' });
+        ultimoBlob = blob;
+        ultimoNombre = `ProCam_Cine_${fecha}.jpg`;
 
-        if (navigator.canShare && navigator.canShare({ files: [archivoFoto] })) {
-          try {
-            await navigator.share({
-              files: [archivoFoto],
-              title: 'Foto ProCam HDR'
-            });
-          } catch (error) {
-            if (error.name !== 'AbortError') {
-              descargarDirecto(blob, nombreArchivo);
-            }
-          }
-        } else {
-          descargarDirecto(blob, nombreArchivo);
-        }
+        // Mostrar vista previa en el cuadrito inferior izquierdo
+        const urlMini = URL.createObjectURL(blob);
+        btnMiniatura.innerHTML = `<img src="${urlMini}" alt="Última foto">`;
+
+        // Abrir opciones de guardado nativo
+        guardarFoto(ultimoBlob, ultimoNombre);
       }, 'image/jpeg', 0.98);
+    });
+
+    // Permite volver a abrir el guardado de la última foto tocando la miniatura
+    btnMiniatura.addEventListener('click', () => {
+      if (ultimoBlob) guardarFoto(ultimoBlob, ultimoNombre);
+    });
+
+    // Cambiar relación de aspecto (4:3, 16:9, 1:1)
+    btnAspecto.addEventListener('click', () => {
+      indiceAspecto = (indiceAspecto + 1) % aspectos.length;
+      btnAspecto.textContent = aspectos[indiceAspecto].nombre;
+      actualizarDimensionesCanvas();
+    });
+
+    // Cambiar película de cine (Kodak Vision3, Blockbuster, Noir 35mm)
+    btnEstilo.addEventListener('click', () => {
+      indiceEstilo = (indiceEstilo + 1) % estilosCine.length;
+      btnEstilo.textContent = estilosCine[indiceEstilo].nombre;
     });
 
     btnToggle.addEventListener('click', () => {
       mejoraActiva = !mejoraActiva;
-      btnToggle.textContent = mejoraActiva ? "Original" : "Activar HDR";
-      estadoFiltro.textContent = mejoraActiva ? "WEBGL HDR + NITIDEZ ÓPTICA" : "CÁMARA SIN PROCESAR";
-      estadoFiltro.style.color = mejoraActiva ? "#ffd60a" : "#aaa";
+      btnToggle.textContent = mejoraActiva ? "CINE: ON" : "ORIGINAL";
+      btnToggle.classList.toggle('activo', mejoraActiva);
       panelAjustes.style.display = mejoraActiva ? "flex" : "none";
     });
 
@@ -380,11 +488,9 @@
       iniciarCamara();
     });
 
-    // Registrar Service Worker para instalación PWA
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
-          .catch((err) => console.error('Error al registrar SW:', err));
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
     }
 
