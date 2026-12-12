@@ -1,4 +1,4 @@
-const CACHE_NAME = 'procam-hdr-v1';
+const CACHE_NAME = 'eyepro-v0';
 const ASSETS = [
   './',
   './index.html',
